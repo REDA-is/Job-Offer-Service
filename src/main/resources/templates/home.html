@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>JobOfferService</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <link th:href="@{/css/main.css}" rel="stylesheet"/> <!-- optionnel -->
+    <style>
+        body{font-family:system-ui,Arial,sans-serif;max-width:920px;margin:24px auto;padding:0 16px}
+        header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+        .grid{display:grid;gap:12px}
+        @media(min-width:720px){.grid{grid-template-columns:repeat(2,1fr)}}
+        .card{border:1px solid #e5e7eb;border-radius:12px;padding:14px}
+        .muted{color:#6b7280;font-size:0.9rem}
+        .badge{font-size:0.75rem;border-radius:999px;border:1px solid #d1d5db;padding:2px 8px}
+        .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+        .actions a{font-size:0.9rem}
+    </style>
+</head>
+<body>
+<header>
+    <h1>Offres d’emploi (actives)</h1>
+    <span class="badge" th:text="${#dates.format(#dates.createNow(), 'dd/MM/yyyy HH:mm')}">--/--/---- --:--</span>
+</header>
+
+<section class="muted" th:if="${#lists.isEmpty(offers)}">
+    Aucune offre disponible pour le moment.
+</section>
+
+<section class="grid" th:if="${!#lists.isEmpty(offers)}">
+    <article class="card" th:each="offer : ${offers}">
+        <h3 th:text="${offer.title}">Titre de l’offre</h3>
+
+        <p class="muted" th:text="${offer.description}">Description…</p>
+
+        <div class="row muted">
+            <span>Début:</span>
+            <strong th:text="${offer.startDate}">01/01/2025</strong>
+            <span>• Fin:</span>
+            <strong th:text="${offer.endDate}">31/01/2025</strong>
+        </div>
+
+        <div class="row muted">
+            <span>Heures:</span>
+            <strong th:text="${offer.startDayTime}">08:00</strong>
+            <span>→</span>
+            <strong th:text="${offer.endDayTime}">16:00</strong>
+        </div>
+
+        <div class="row">
+            <span class="badge" th:text="${offer.companyName} ?: 'Entreprise inconnue'">Entreprise</span>
+            <span class="badge" th:if="${offer.expirationDays > 0}"
+                  th:text="${offer.expirationDays + ' j restants'}">N jours restants</span>
+        </div>
+
+        <div class="actions row" style="margin-top:10px">
+            <a th:href="@{'/service/job-offer/' + ${offer.id}}">Détails</a>
+            <span class="muted">•</span>
+            <a th:href="@{'/apply/' + ${offer.id}}">Postuler</a>
+        </div>
+    </article>
+</section>
+</body>
+</html>

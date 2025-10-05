@@ -1,0 +1,57 @@
+version: "3.9"
+
+services:
+  # === Base de données PostgreSQL ===
+  db:
+    image: postgres:16                     # Image officielle Postgres
+    container_name: pg-db                  # Nom du conteneur (facilite les commandes docker)
+    environment:                           # Variables utilisées par l'image Postgres au démarrage
+      POSTGRES_DB: ${POSTGRES_DB:-appdb}           # nom de la base (défaut: appdb)
+      POSTGRES_USER: ${POSTGRES_USER:-appuser}     # user (défaut: appuser)
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret} # mot de passe (défaut: secret)
+    ports:
+      - "${DB_PORT:-5432}:5432"            # expose la DB sur l'hôte (optionnel; retire si tu veux l’isoler)
+    volumes:
+      - pg_data:/var/lib/postgresql/data   # volume persistant pour les données
+    networks:
+      - db-net                             # réseau interne DB
+    healthcheck:                           # vérifie que Postgres est prêt avant de lancer l'app
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-appuser} -d ${POSTGRES_DB:-appdb}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped                # redémarre sauf si stoppé manuellement
+
+  # === Application Spring Boot ===
+  app:
+    build:                                 # construit l'image depuis ton Dockerfile (multi-stage conseillé)
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_SECURITY_USER_NAME: admin
+      SPRING_SECURITY_USER_PASSWORD: admin
+      SPRING_SECURITY_USER_ROLES: USER,ADMIN
+      # Spring utilisera application-docker.yml
+      # (Optionnel) Passe aussi les creds DB à Spring pour interpolation dans application-docker.yml
+      POSTGRES_DB: ${POSTGRES_DB:-appdb}
+      POSTGRES_USER: ${POSTGRES_USER:-appuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
+    depends_on:                            # attend que la DB soit "healthy" avant de démarrer
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"                        # expose l'API en http://localhost:8080
+    networks:
+      - db-net                             # accès à la DB via le DNS "db"
+      - app-net                            # réseau “front/public” de l’app
+    restart: unless-stopped
+
+# === Définition des réseaux ===
+networks:
+  db-net:    # réseau privé pour DB <-> app (évite l'exposition inutile)
+  app-net:   # réseau pour exposer/brancher d'autres services (front, reverse proxy, etc.)
+
+# === Définition des volumes ===
+volumes:
+  pg_data:   # stockage persistant des données Postgres
